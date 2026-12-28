@@ -25,12 +25,12 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { createStore, findManifest, loadManifest, resolveManifest, selectSecrets } from './manifest.ts';
+import { createStore, findManifest, loadManifest, resolveManifest, selectSecrets, splitIdsAndKeys } from './manifest.ts';
 import { makeOperatorEnv, operatorStore } from './operator.ts';
 import { deployTargets, importStore, pullFromTarget, push, revokePending, rotate, status, verify } from './pipeline.ts';
 import { formatEnv, formatJson, opReader, parseTemplate, render, writePrivate } from './render.ts';
 import { EnvFileStore, memoryStore } from './store/index.ts';
-import type { Ctx, SecretDef, Values } from './types.ts';
+import type { Ctx, Values } from './types.ts';
 import { makeLogger, readHidden } from './util.ts';
 
 const { values: flags, positionals } = parseArgs({
@@ -121,17 +121,6 @@ if (command === 'init') {
 const apply = flags.apply && command !== 'plan';
 const log = makeLogger(!apply);
 const onlyTargets = flags.targets?.split(',').map((s) => s.trim()).filter(Boolean);
-
-function splitIdsAndKeys(tokens: string[], defs: SecretDef[]): { ids: string[]; keys: string[] } {
-	const ids: string[] = [];
-	const keys: string[] = [];
-	for (const t of tokens) (/^[A-Z][A-Z0-9_]*$/.test(t) ? keys : ids).push(t);
-	const selected = selectSecrets(defs, ids);
-	const known = new Set(defs.flatMap((d) => d.keys));
-	const unknownKeys = keys.filter((k) => !known.has(k));
-	if (unknownKeys.length) throw new Error(`key(s) not in the manifest: ${unknownKeys.join(', ')}`);
-	return { ids, keys: keys.length ? keys : selected.flatMap((d) => d.keys) };
-}
 
 try {
 	if (command === 'render') {

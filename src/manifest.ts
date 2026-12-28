@@ -100,7 +100,10 @@ export async function loadManifest(path?: string, cwd = process.cwd()): Promise<
 	return { config, path: file, root: resolve(dirname(file), config.root ?? '.') };
 }
 
-const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** What a target or an env file can hold. */
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** What a 1Password field may be called: an env var name, or one with hyphens (`session-token`). */
+const KEY = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 
 export function validateManifest(cfg: ManifestConfig): string[] {
@@ -132,17 +135,21 @@ export function validateManifest(cfg: ManifestConfig): string[] {
 		if (!Array.isArray(s?.keys) || !s.keys.length) errors.push(`${at}: keys must be a non-empty array`);
 		else
 			for (const k of s.keys) {
-				if (!KEY.test(k)) errors.push(`${at}: key "${k}" is not an env var name`);
+				if (!KEY.test(k)) errors.push(`${at}: key "${k}" must be [A-Za-z0-9_-], starting with a letter or _`);
+				else if (store?.kind === 'env' && !ENV_NAME.test(k)) errors.push(`${at}: key "${k}" is not an env var name, which an env store needs`);
 				else if (keys.has(k)) errors.push(`${at}: key ${k} already belongs to ${keys.get(k)}`);
 				else keys.set(k, s.id);
 			}
 		for (const [t, binding] of Object.entries(s?.targets ?? {})) {
 			if (!(t in targets)) errors.push(`${at}: target "${t}" is not defined`);
 			if (binding !== true && (typeof binding !== 'object' || binding === null)) errors.push(`${at}: targets.${t} must be true or a key map`);
-			else if (binding !== true)
+			else if (binding === true) {
+				for (const k of Array.isArray(s.keys) ? s.keys : [])
+					if (KEY.test(k) && !ENV_NAME.test(k)) errors.push(`${at}: targets.${t} needs an env var name for "${k}": map it, { "${k}": "NAME" }`);
+			} else
 				for (const [from, to] of Object.entries(binding)) {
 					if (!s.keys?.includes(from)) errors.push(`${at}: targets.${t} maps ${from}, which is not one of its keys`);
-					if (!KEY.test(to)) errors.push(`${at}: targets.${t} maps to "${to}", not an env var name`);
+					if (!ENV_NAME.test(to)) errors.push(`${at}: targets.${t} maps to "${to}", not an env var name`);
 				}
 		}
 		if (!s?.rotator || typeof s.rotator !== 'object') errors.push(`${at}: rotator is required`);
@@ -180,6 +187,22 @@ export function resolveManifest(cfg: ManifestConfig): Resolved {
 		})
 	);
 	return { targets, secrets };
+}
+
+/** `import`'s arguments: secret ids and store keys, in any order. No keys means every key of the ids. */
+export function splitIdsAndKeys(tokens: string[], defs: SecretDef[]): { ids: string[]; keys: string[] } {
+	const known = new Set(defs.flatMap((d) => d.keys));
+	const ids: string[] = [];
+	const keys: string[] = [];
+	for (const t of tokens) {
+		// `session-token` may name either; an id wins, and covers its keys.
+		const isKey = !defs.some((d) => d.id === t) && (known.has(t) || /^[A-Z][A-Z0-9_]*$/.test(t));
+		(isKey ? keys : ids).push(t);
+	}
+	const selected = selectSecrets(defs, ids);
+	const unknown = keys.filter((k) => !known.has(k));
+	if (unknown.length) throw new Error(`key(s) not in the manifest: ${unknown.join(', ')}`);
+	return { ids, keys: keys.length ? keys : selected.flatMap((d) => d.keys) };
 }
 
 export function selectSecrets(defs: SecretDef[], ids: string[]): SecretDef[] {

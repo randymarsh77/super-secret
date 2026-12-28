@@ -74,6 +74,10 @@ targets that receive them. `true` keeps the names; `{ STORE_KEY: 'TARGET_KEY' }`
 renames on the way (the same token called `RAILWAY_USAGE_TOKEN` by the app and
 `RAILWAY_ACCOUNT_TOKEN` by CI).
 
+In a 1Password store a key may also have hyphens (`session-token`), for an item whose
+fields are named that way. Targets and an env store still take env-var names only, so a
+hyphenated key reaches a target through a rename: `{ 'session-token': 'SESSION_TOKEN' }`.
+
 Relative paths (`cwd`, `path`, `stateDir`) resolve against the manifest's directory, or against `root` when set (`root: '..'` for a manifest kept in `infra/`).
 
 Config strings may read `${KEY}` from the store or the operator env, so IDs

@@ -1,6 +1,6 @@
 import type { Ctx } from './types.ts';
 
-const REF = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
+const REF = /^\$\{([A-Za-z_][A-Za-z0-9_-]*)\}$/;
 
 /**
  * Config strings may name a store key or operator variable as `${KEY}`
