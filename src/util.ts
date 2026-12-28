@@ -161,5 +161,5 @@ export async function readHidden(promptText: string): Promise<string> {
 
 /** `${KEY}` placeholders replaced from values; unknown keys are left as-is. */
 export function interpolate(template: string, values: Values): string {
-	return template.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, k: string) => values[k] ?? m);
+	return template.replace(/\$\{([A-Za-z_][A-Za-z0-9_-]*)\}/g, (m, k: string) => values[k] ?? m);
 }

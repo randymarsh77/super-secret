@@ -45,6 +45,7 @@ test('planAssignments (flat): suffixes instead of sections', () => {
 		['A_previous[password]=old', 'A_rotated_at[text]=1970-01-01T00:00:00.000Z', 'A[password]=new']
 	);
 	assert.deepEqual(slots('flat', 'A').current, ['', 'A']);
+	assert.deepEqual(planAssignments({}, { 'session-token': 'wis_1' }, 'flat').map((a) => a.arg), ['session-token[password]=wis_1']);
 });
 
 test('createTemplate: concealed fields in sections, a rotated_at per key', () => {
